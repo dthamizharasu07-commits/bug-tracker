@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bug Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg: #0F1B1E;
+    --surface: #16262A;
+    --surface-2: #1D3236;
+    --border: #2A4247;
+    --text: #EDF4F2;
+    --muted: #8AA6A3;
+    --amber: #E8A33D;
+    --teal: #4FD1C5;
+    --red: #E85D4E;
+    --green: #6FCF97;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+  }
+  .wrap{max-width:1100px;margin:0 auto;padding:32px 24px 80px;}
+
+  header.top{
+    display:flex;justify-content:space-between;align-items:flex-end;
+    border-bottom:1px solid var(--border);
+    padding-bottom:20px;margin-bottom:24px;flex-wrap:wrap;gap:16px;
+  }
+  header.top h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:28px;margin:0 0 4px;letter-spacing:-0.5px;
+  }
+  header.top .sub{color:var(--muted);font-size:13px;font-family:'IBM Plex Mono',monospace;}
+
+  .stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:24px;}
+  .stat{
+    background:var(--surface);border:1px solid var(--border);border-radius:10px;
+    padding:14px 18px;min-width:110px;
+  }
+  .stat .n{font-family:'Space Grotesk',sans-serif;font-size:24px;font-weight:700;}
+  .stat .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:2px;}
+  .stat.open .n{color:var(--red);}
+  .stat.progress .n{color:var(--amber);}
+  .stat.resolved .n{color:var(--teal);}
+  .stat.closed .n{color:var(--green);}
+
+  .toolbar{
+    display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:20px;
+  }
+  input, select, textarea{
+    background:var(--surface-2);border:1px solid var(--border);color:var(--text);
+    border-radius:8px;padding:9px 12px;font-family:'Inter',sans-serif;font-size:13px;
+  }
+  input:focus, select:focus, textarea:focus{outline:2px solid var(--teal);outline-offset:1px;}
+  #search{flex:1;min-width:180px;}
+  .btn{
+    background:var(--amber);color:#1a1300;border:none;border-radius:8px;
+    padding:10px 16px;font-weight:600;font-size:13px;cursor:pointer;font-family:'Inter',sans-serif;
+  }
+  .btn:hover{filter:brightness(1.08);}
+  .btn.secondary{background:transparent;border:1px solid var(--border);color:var(--text);}
+  .btn.danger{background:var(--red);color:white;}
+  .btn.small{padding:6px 10px;font-size:12px;}
+
+  table{width:100%;border-collapse:collapse;background:var(--surface);border-radius:10px;overflow:hidden;border:1px solid var(--border);}
+  thead th{
+    text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;
+    color:var(--muted);padding:12px 14px;border-bottom:1px solid var(--border);font-weight:600;
+  }
+  tbody td{padding:12px 14px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:top;}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover{background:var(--surface-2);}
+  .id{font-family:'IBM Plex Mono',monospace;color:var(--muted);font-size:12px;}
+  .title-cell{font-weight:600;max-width:260px;}
+  .desc-preview{color:var(--muted);font-size:12px;font-weight:400;margin-top:2px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+  .badge{
+    display:inline-block;padding:3px 9px;border-radius:100px;font-size:11px;font-weight:600;
+    text-transform:uppercase;letter-spacing:0.04em;
+  }
+  .sev-critical{background:rgba(232,93,78,0.18);color:var(--red);}
+  .sev-high{background:rgba(232,163,61,0.18);color:var(--amber);}
+  .sev-medium{background:rgba(79,209,197,0.15);color:var(--teal);}
+  .sev-low{background:rgba(138,166,163,0.18);color:var(--muted);}
+
+  select.status-select{
+    font-size:12px;font-weight:600;padding:5px 8px;border-radius:6px;
+  }
+  .status-open{color:var(--red);}
+  .status-inprogress{color:var(--amber);}
+  .status-resolved{color:var(--teal);}
+  .status-closed{color:var(--green);}
+
+  .row-actions{display:flex;gap:6px;}
+
+  .empty{
+    text-align:center;padding:60px 20px;color:var(--muted);
+  }
+  .empty .stamp{
+    font-family:'Space Grotesk',sans-serif;font-size:18px;color:var(--text);margin-bottom:6px;
+  }
+
+  /* Modal */
+  .overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,0.55);display:none;
+    align-items:center;justify-content:center;padding:20px;z-index:10;
+  }
+  .overlay.show{display:flex;}
+  .modal{
+    background:var(--surface);border:1px solid var(--border);border-radius:14px;
+    padding:26px;width:100%;max-width:480px;max-height:88vh;overflow-y:auto;
+  }
+  .modal h2{font-family:'Space Grotesk',sans-serif;margin:0 0 18px;font-size:20px;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:500;}
+  .field input, .field select, .field textarea{width:100%;}
+  .field textarea{resize:vertical;min-height:70px;font-family:'Inter',sans-serif;}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:6px;}
+
+  @media (max-width:640px){
+    .two-col{grid-template-columns:1fr;}
+    table, thead, tbody, th, td, tr{display:block;}
+    thead{display:none;}
+    tbody tr{border-bottom:1px solid var(--border);padding:10px 0;}
+    tbody td{border:none;padding:4px 14px;}
+  }
+
+  /* Auth screen */
+  .auth-screen{
+    min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;
+  }
+  .auth-card{
+    background:var(--surface);border:1px solid var(--border);border-radius:14px;
+    padding:32px;width:100%;max-width:380px;
+  }
+  .auth-card h1{
+    font-family:'Space Grotesk',sans-serif;font-size:24px;margin:0 0 4px;
+  }
+  .auth-card .sub{color:var(--muted);font-size:13px;font-family:'IBM Plex Mono',monospace;margin-bottom:24px;}
+  .auth-tabs{display:flex;gap:4px;background:var(--surface-2);border-radius:8px;padding:4px;margin-bottom:20px;}
+  .auth-tab{
+    flex:1;text-align:center;padding:8px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);
+  }
+  .auth-tab.active{background:var(--amber);color:#1a1300;}
+  .auth-error{
+    background:rgba(232,93,78,0.15);color:var(--red);border-radius:8px;padding:8px 12px;
+    font-size:12px;margin-bottom:14px;display:none;
+  }
+  .auth-error.show{display:block;}
+  .auth-form{display:none;}
+  .auth-form.active{display:block;}
+  .auth-form .field input{width:100%;}
+  .auth-form .btn{width:100%;margin-top:4px;}
+
+  .user-badge{
+    display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);
+  }
+  .user-badge strong{color:var(--text);}
+  .header-right{display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+
+  /* Attachments */
+  .attach-drop{
+    border:1px dashed var(--border);border-radius:8px;padding:12px;text-align:center;
+    color:var(--muted);font-size:12px;cursor:pointer;background:var(--surface-2);
+  }
+  .attach-drop:hover{border-color:var(--teal);color:var(--text);}
+  .attach-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+  .attach-chip{
+    display:flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--border);
+    border-radius:8px;padding:5px 8px;font-size:12px;max-width:180px;
+  }
+  .attach-chip .thumb{
+    width:22px;height:22px;border-radius:4px;object-fit:cover;flex-shrink:0;background:var(--bg);
+  }
+  .attach-chip .icon{
+    width:22px;height:22px;border-radius:4px;background:var(--bg);color:var(--teal);
+    display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;
+  }
+  .attach-chip .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;}
+  .attach-chip .remove{
+    cursor:pointer;color:var(--red);font-weight:700;font-size:13px;flex-shrink:0;
+  }
+  .attach-hint{font-size:11px;color:var(--muted);margin-top:6px;}
+
+  .file-badge{
+    display:inline-flex;align-items:center;gap:4px;background:var(--surface-2);border:1px solid var(--border);
+    border-radius:100px;padding:3px 10px;font-size:11px;color:var(--teal);cursor:pointer;
+  }
+  .file-badge:hover{border-color:var(--teal);}
+
+  /* Preview modal */
+  .preview-modal{max-width:720px;}
+  .preview-grid{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;}
+  .preview-thumb{
+    width:84px;text-align:center;cursor:pointer;
+  }
+  .preview-thumb img{
+    width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);
+  }
+  .preview-thumb .icon-large{
+    width:84px;height:84px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);
+    display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--teal);
+  }
+  .preview-thumb .fname{font-size:11px;color:var(--muted);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .preview-full{
+    max-width:100%;max-height:60vh;border-radius:8px;display:block;margin:0 auto;
+  }
+  .preview-full-frame{width:100%;height:60vh;border:1px solid var(--border);border-radius:8px;}
+  .preview-empty{color:var(--muted);font-size:13px;text-align:center;padding:20px;}
+</style>
+</head>
+<body>
+
+<div class="auth-screen" id="authScreen">
+  <div class="auth-card">
+    <h1>Bug Tracker</h1>
+    <div class="sub">sign in to continue</div>
+    <div class="auth-tabs">
+      <div class="auth-tab active" id="tabLogin">Log in</div>
+      <div class="auth-tab" id="tabSignup">Create account</div>
+    </div>
+    <div class="auth-error" id="authError"></div>
+
+    <form class="auth-form active" id="loginForm">
+      <div class="field">
+        <label for="loginUsername">Username</label>
+        <input id="loginUsername" required autocomplete="username">
+      </div>
+      <div class="field">
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn">Log in</button>
+    </form>
+
+    <form class="auth-form" id="signupForm">
+      <div class="field">
+        <label for="signupName">Display name</label>
+        <input id="signupName" required placeholder="e.g. Thamizh" autocomplete="name">
+      </div>
+      <div class="field">
+        <label for="signupUsername">Username</label>
+        <input id="signupUsername" required autocomplete="username">
+      </div>
+      <div class="field">
+        <label for="signupPassword">Password</label>
+        <input id="signupPassword" type="password" required autocomplete="new-password">
+      </div>
+      <button type="submit" class="btn">Create account</button>
+    </form>
+  </div>
+</div>
+
+<div class="wrap" id="appScreen" style="display:none;">
+  <header class="top">
+    <div>
+      <h1>Bug Tracker</h1>
+      <div class="sub">local ticket log — stored in this browser only</div>
+    </div>
+    <div class="header-right">
+      <div class="user-badge">Signed in as <strong id="currentUserLabel"></strong></div>
+      <button class="btn secondary small" id="logoutBtn">Log out</button>
+      <button class="btn" id="newBugBtn">+ New bug</button>
+    </div>
+  </header>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="toolbar">
+    <input id="search" type="text" placeholder="Search title, module, assignee…">
+    <select id="filterStatus">
+      <option value="">All statuses</option>
+      <option value="Open">Open</option>
+      <option value="In Progress">In Progress</option>
+      <option value="Resolved">Resolved</option>
+      <option value="Closed">Closed</option>
+    </select>
+    <select id="filterSeverity">
+      <option value="">All severities</option>
+      <option value="Critical">Critical</option>
+      <option value="High">High</option>
+      <option value="Medium">Medium</option>
+      <option value="Low">Low</option>
+    </select>
+    <button class="btn secondary small" id="exportBtn">Export to Excel</button>
+  </div>
+
+  <table id="bugTable">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Title</th>
+        <th>Severity</th>
+        <th>Status</th>
+        <th>Module</th>
+        <th>Assignee</th>
+        <th>Files</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="bugRows"></tbody>
+  </table>
+  <div class="empty" id="emptyState" style="display:none;">
+    <div class="stamp">No bugs match here</div>
+    <div>Log a new one, or clear your filters.</div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modalTitle">New bug</h2>
+    <form id="bugForm">
+      <input type="hidden" id="bugId">
+      <div class="field">
+        <label for="title">Title</label>
+        <input id="title" required placeholder="e.g. Timesheet clock-on time renders wrong">
+      </div>
+      <div class="field">
+        <label for="description">Steps to reproduce / description</label>
+        <textarea id="description" placeholder="1. Go to...&#10;2. Click...&#10;Expected vs actual result"></textarea>
+      </div>
+      <div class="two-col">
+        <div class="field">
+          <label for="severity">Severity</label>
+          <select id="severity">
+            <option>Critical</option>
+            <option>High</option>
+            <option selected>Medium</option>
+            <option>Low</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="status">Status</label>
+          <select id="status">
+            <option>Open</option>
+            <option>In Progress</option>
+            <option>Resolved</option>
+            <option>Closed</option>
+          </select>
+        </div>
+      </div>
+      <div class="two-col">
+        <div class="field">
+          <label for="module">Module / area</label>
+          <input id="module" placeholder="e.g. Login, Payments">
+        </div>
+        <div class="field">
+          <label for="assignee">Assignee</label>
+          <select id="assignee"></select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="attachInput">Attachments</label>
+        <div class="attach-drop" id="attachDrop">Click to attach screenshots, logs, or files</div>
+        <input type="file" id="attachInput" multiple style="display:none;">
+        <div class="attach-list" id="attachList"></div>
+        <div class="attach-hint">Kept in this browser's local storage — keep files small (screenshots, short logs).</div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn secondary" id="cancelBtn">Cancel</button>
+        <button type="submit" class="btn" id="saveBtn">Save bug</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="overlay" id="previewOverlay">
+  <div class="modal preview-modal">
+    <h2 id="previewTitle">Attachments</h2>
+    <div class="preview-grid" id="previewGrid"></div>
+    <div id="previewFullWrap"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn secondary" id="closePreviewBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const USERS_KEY = 'bugtracker.users.v1';
+const SESSION_KEY = 'bugtracker.session.v1';
+
+let users = JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
+
+function saveUsers(){ localStorage.setItem(USERS_KEY, JSON.stringify(users)); }
+
+// Basic obfuscation only — this is a local, single-browser tool with no server,
+// so this is NOT secure encryption. Don't reuse a sensitive real-world password here.
+function hash(str){
+  let h = 0;
+  for (let i=0;i<str.length;i++){ h = (Math.imul(31,h) + str.charCodeAt(i))|0; }
+  return String(h);
+}
+
+function getSession(){
+  return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+}
+function setSession(username){
+  localStorage.setItem(SESSION_KEY, JSON.stringify({ username }));
+}
+function clearSession(){ localStorage.removeItem(SESSION_KEY); }
+
+function findUser(username){
+  return users.find(u => u.username.toLowerCase() === username.toLowerCase());
+}
+
+function showAuthError(msg){
+  const el = document.getElementById('authError');
+  el.textContent = msg;
+  el.classList.add('show');
+}
+function hideAuthError(){
+  document.getElementById('authError').classList.remove('show');
+}
+
+function showAuthScreen(){
+  document.getElementById('authScreen').style.display = 'flex';
+  document.getElementById('appScreen').style.display = 'none';
+}
+function showAppScreen(username){
+  const u = findUser(username);
+  document.getElementById('authScreen').style.display = 'none';
+  document.getElementById('appScreen').style.display = 'block';
+  document.getElementById('currentUserLabel').textContent = u ? u.displayName : username;
+  populateAssigneeOptions();
+  render();
+}
+
+function populateAssigneeOptions(){
+  const sel = document.getElementById('assignee');
+  const current = sel.value;
+  sel.innerHTML = '<option value="">Unassigned</option>' +
+    users.map(u => `<option value="${escapeHtml(u.username)}">${escapeHtml(u.displayName)}</option>`).join('');
+  if (current) sel.value = current;
+}
+
+// Tab switching
+document.getElementById('tabLogin').onclick = () => {
+  document.getElementById('tabLogin').classList.add('active');
+  document.getElementById('tabSignup').classList.remove('active');
+  document.getElementById('loginForm').classList.add('active');
+  document.getElementById('signupForm').classList.remove('active');
+  hideAuthError();
+};
+document.getElementById('tabSignup').onclick = () => {
+  document.getElementById('tabSignup').classList.add('active');
+  document.getElementById('tabLogin').classList.remove('active');
+  document.getElementById('signupForm').classList.add('active');
+  document.getElementById('loginForm').classList.remove('active');
+  hideAuthError();
+};
+
+document.getElementById('signupForm').addEventListener('submit', e => {
+  e.preventDefault();
+  hideAuthError();
+  const displayName = document.getElementById('signupName').value.trim();
+  const username = document.getElementById('signupUsername').value.trim();
+  const password = document.getElementById('signupPassword').value;
+
+  if (!displayName || !username || !password) return;
+  if (findUser(username)){
+    showAuthError('That username is already taken.');
+    return;
+  }
+  users.push({ username, displayName, passwordHash: hash(password) });
+  saveUsers();
+  setSession(username);
+  document.getElementById('signupForm').reset();
+  showAppScreen(username);
+});
+
+document.getElementById('loginForm').addEventListener('submit', e => {
+  e.preventDefault();
+  hideAuthError();
+  const username = document.getElementById('loginUsername').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const u = findUser(username);
+  if (!u || u.passwordHash !== hash(password)){
+    showAuthError('Incorrect username or password.');
+    return;
+  }
+  setSession(username);
+  document.getElementById('loginForm').reset();
+  showAppScreen(username);
+});
+
+document.getElementById('logoutBtn').addEventListener('click', () => {
+  clearSession();
+  closeModal();
+  showAuthScreen();
+});
+
+const STORAGE_KEY = 'bugtracker.bugs.v1';
+let bugs = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+let nextSeq = Number(localStorage.getItem('bugtracker.seq') || '1');
+
+function save(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(bugs));
+    localStorage.setItem('bugtracker.seq', String(nextSeq));
+    return true;
+  } catch(err){
+    alert('Storage is full — the browser has a local storage limit and your attachments are pushing past it. Try removing an attachment or using smaller files, then save again.');
+    return false;
+  }
+}
+
+function fmtId(n){ return 'BUG-' + String(n).padStart(4,'0'); }
+
+function statusClass(s){
+  return {'Open':'status-open','In Progress':'status-inprogress','Resolved':'status-resolved','Closed':'status-closed'}[s] || '';
+}
+function sevClass(s){
+  return 'sev-' + s.toLowerCase();
+}
+
+function assigneeDisplay(username){
+  if (!username) return '—';
+  const u = findUser(username);
+  return u ? u.displayName : username;
+}
+
+function renderStats(){
+  const counts = {Open:0,'In Progress':0,Resolved:0,Closed:0};
+  bugs.forEach(b => counts[b.status] = (counts[b.status]||0) + 1);
+  document.getElementById('stats').innerHTML = `
+    <div class="stat open"><div class="n">${counts.Open}</div><div class="l">Open</div></div>
+    <div class="stat progress"><div class="n">${counts['In Progress']}</div><div class="l">In Progress</div></div>
+    <div class="stat resolved"><div class="n">${counts.Resolved}</div><div class="l">Resolved</div></div>
+    <div class="stat closed"><div class="n">${counts.Closed}</div><div class="l">Closed</div></div>
+    <div class="stat"><div class="n">${bugs.length}</div><div class="l">Total</div></div>
+  `;
+}
+
+function escapeHtml(str){
+  const d = document.createElement('div');
+  d.textContent = str || '';
+  return d.innerHTML;
+}
+
+function renderRows(){
+  const q = document.getElementById('search').value.toLowerCase();
+  const fStatus = document.getElementById('filterStatus').value;
+  const fSev = document.getElementById('filterSeverity').value;
+
+  const filtered = bugs
+    .filter(b => !fStatus || b.status === fStatus)
+    .filter(b => !fSev || b.severity === fSev)
+    .filter(b => !q || [b.title,b.module,assigneeDisplay(b.assignee),b.description].join(' ').toLowerCase().includes(q))
+    .sort((a,b) => b.seq - a.seq);
+
+  const tbody = document.getElementById('bugRows');
+  document.getElementById('emptyState').style.display = filtered.length ? 'none' : 'block';
+  document.getElementById('bugTable').style.display = filtered.length ? 'table' : 'none';
+
+  tbody.innerHTML = filtered.map(b => `
+    <tr>
+      <td class="id">${fmtId(b.seq)}</td>
+      <td class="title-cell">${escapeHtml(b.title)}${b.description ? `<div class="desc-preview">${escapeHtml(b.description)}</div>` : ''}</td>
+      <td><span class="badge ${sevClass(b.severity)}">${b.severity}</span></td>
+      <td>
+        <select class="status-select ${statusClass(b.status)}" data-id="${b.id}" onchange="quickStatus(this)">
+          ${['Open','In Progress','Resolved','Closed'].map(s => `<option ${s===b.status?'selected':''}>${s}</option>`).join('')}
+        </select>
+      </td>
+      <td>${escapeHtml(b.module) || '—'}</td>
+      <td>${escapeHtml(assigneeDisplay(b.assignee))}</td>
+      <td>${(b.attachments && b.attachments.length) ? `<span class="file-badge" onclick="openPreview('${b.id}')">📎 ${b.attachments.length}</span>` : '—'}</td>
+      <td>
+        <div class="row-actions">
+          <button class="btn secondary small" onclick="editBug('${b.id}')">Edit</button>
+          <button class="btn danger small" onclick="deleteBug('${b.id}')">Delete</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function render(){ renderStats(); renderRows(); }
+
+function quickStatus(sel){
+  const b = bugs.find(x => x.id === sel.dataset.id);
+  if(b){ b.status = sel.value; save(); render(); }
+}
+
+function deleteBug(id){
+  if(!confirm('Delete this bug permanently?')) return;
+  bugs = bugs.filter(b => b.id !== id);
+  save(); render();
+}
+
+function editBug(id){
+  const b = bugs.find(x => x.id === id);
+  if(!b) return;
+  document.getElementById('modalTitle').textContent = fmtId(b.seq) + ' — Edit bug';
+  document.getElementById('bugId').value = b.id;
+  document.getElementById('title').value = b.title;
+  document.getElementById('description').value = b.description;
+  document.getElementById('severity').value = b.severity;
+  document.getElementById('status').value = b.status;
+  document.getElementById('module').value = b.module;
+  populateAssigneeOptions();
+  document.getElementById('assignee').value = b.assignee || '';
+  pendingAttachments = (b.attachments || []).slice();
+  renderAttachChips();
+  openModal();
+}
+
+function openModal(){ document.getElementById('overlay').classList.add('show'); }
+function closeModal(){
+  document.getElementById('overlay').classList.remove('show');
+  document.getElementById('bugForm').reset();
+  document.getElementById('bugId').value = '';
+  document.getElementById('modalTitle').textContent = 'New bug';
+  pendingAttachments = [];
+  renderAttachChips();
+}
+
+// ---- Attachments ----
+let pendingAttachments = []; // {name, type, size, dataUrl}
+const MAX_FILE_BYTES = 3 * 1024 * 1024; // 3MB per file soft cap, since it's all stored in localStorage
+
+function fileIconLabel(type, name){
+  if (type.startsWith('image/')) return null; // will render thumbnail instead
+  const ext = (name.split('.').pop() || '').slice(0,4).toUpperCase();
+  return ext || 'FILE';
+}
+
+function readFileAsDataUrl(file){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+document.getElementById('attachDrop').addEventListener('click', () => {
+  document.getElementById('attachInput').click();
+});
+
+document.getElementById('attachInput').addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files || []);
+  for (const file of files){
+    if (file.size > MAX_FILE_BYTES){
+      alert(`"${file.name}" is over 3MB — skipping it. Try a smaller file or a compressed screenshot.`);
+      continue;
+    }
+    try{
+      const dataUrl = await readFileAsDataUrl(file);
+      pendingAttachments.push({ name: file.name, type: file.type || 'application/octet-stream', size: file.size, dataUrl });
+    } catch(err){
+      console.error('Failed to read file', err);
+    }
+  }
+  e.target.value = '';
+  renderAttachChips();
+});
+
+function renderAttachChips(){
+  const list = document.getElementById('attachList');
+  list.innerHTML = pendingAttachments.map((a, i) => `
+    <div class="attach-chip">
+      ${a.type.startsWith('image/')
+        ? `<img class="thumb" src="${a.dataUrl}">`
+        : `<div class="icon">${fileIconLabel(a.type, a.name)}</div>`}
+      <span class="name">${escapeHtml(a.name)}</span>
+      <span class="remove" onclick="removeAttachment(${i})">&times;</span>
+    </div>
+  `).join('');
+}
+
+function removeAttachment(i){
+  pendingAttachments.splice(i, 1);
+  renderAttachChips();
+}
+
+function openPreview(bugId){
+  const b = bugs.find(x => x.id === bugId);
+  if (!b || !b.attachments || !b.attachments.length) return;
+  document.getElementById('previewTitle').textContent = fmtId(b.seq) + ' — Attachments';
+  const grid = document.getElementById('previewGrid');
+  grid.innerHTML = b.attachments.map((a, i) => `
+    <div class="preview-thumb" onclick="showFullPreview('${bugId}', ${i})">
+      ${a.type.startsWith('image/')
+        ? `<img src="${a.dataUrl}">`
+        : `<div class="icon-large">${fileIconLabel(a.type, a.name)}</div>`}
+      <div class="fname">${escapeHtml(a.name)}</div>
+    </div>
+  `).join('');
+  document.getElementById('previewFullWrap').innerHTML = '';
+  document.getElementById('previewOverlay').classList.add('show');
+}
+
+function showFullPreview(bugId, i){
+  const b = bugs.find(x => x.id === bugId);
+  const a = b.attachments[i];
+  const wrap = document.getElementById('previewFullWrap');
+  if (a.type.startsWith('image/')){
+    wrap.innerHTML = `<img class="preview-full" src="${a.dataUrl}">`;
+  } else if (a.type === 'application/pdf'){
+    wrap.innerHTML = `<iframe class="preview-full-frame" src="${a.dataUrl}"></iframe>`;
+  } else {
+    wrap.innerHTML = `<div class="preview-empty">No inline preview for this file type.<br><a href="${a.dataUrl}" download="${escapeHtml(a.name)}" style="color:var(--teal);">Download ${escapeHtml(a.name)}</a></div>`;
+  }
+}
+
+document.getElementById('closePreviewBtn').addEventListener('click', () => {
+  document.getElementById('previewOverlay').classList.remove('show');
+});
+document.getElementById('previewOverlay').addEventListener('click', e => {
+  if (e.target.id === 'previewOverlay') document.getElementById('previewOverlay').classList.remove('show');
+});
+
+document.getElementById('newBugBtn').onclick = () => { closeModal(); populateAssigneeOptions(); openModal(); };
+document.getElementById('cancelBtn').onclick = closeModal;
+document.getElementById('overlay').addEventListener('click', e => { if(e.target.id === 'overlay') closeModal(); });
+
+document.getElementById('bugForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const id = document.getElementById('bugId').value;
+  const data = {
+    title: document.getElementById('title').value.trim(),
+    description: document.getElementById('description').value.trim(),
+    severity: document.getElementById('severity').value,
+    status: document.getElementById('status').value,
+    module: document.getElementById('module').value.trim(),
+    assignee: document.getElementById('assignee').value.trim(),
+    attachments: pendingAttachments.slice(),
+  };
+  if(!data.title) return;
+
+  if(id){
+    const b = bugs.find(x => x.id === id);
+    Object.assign(b, data);
+  } else {
+    bugs.push({ id: crypto.randomUUID(), seq: nextSeq++, ...data });
+  }
+  const ok = save();
+  if (!ok) return;
+  closeModal();
+  render();
+});
+
+document.getElementById('search').addEventListener('input', renderRows);
+document.getElementById('filterStatus').addEventListener('change', renderRows);
+document.getElementById('filterSeverity').addEventListener('change', renderRows);
+
+document.getElementById('exportBtn').addEventListener('click', () => {
+  if (!bugs.length){
+    alert('No bugs to export yet.');
+    return;
+  }
+  const rows = bugs
+    .slice()
+    .sort((a,b) => a.seq - b.seq)
+    .map(b => ({
+      'ID': fmtId(b.seq),
+      'Title': b.title,
+      'Description': b.description,
+      'Severity': b.severity,
+      'Status': b.status,
+      'Module': b.module,
+      'Assignee': assigneeDisplay(b.assignee),
+    }));
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = [
+    {wch:10}, {wch:32}, {wch:45}, {wch:10}, {wch:13}, {wch:16}, {wch:16}
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Bugs');
+
+  const today = new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb, `bugs-export-${today}.xlsx`);
+});
+
+const session = getSession();
+if (session && findUser(session.username)){
+  showAppScreen(session.username);
+} else {
+  clearSession();
+  showAuthScreen();
+}
+
+</script>
+</body>
+</html>
